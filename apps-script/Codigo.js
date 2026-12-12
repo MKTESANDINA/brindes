@@ -27,7 +27,7 @@
  * GET  ?acao=log                 -> histórico de exclusões e restaurações (aba "Log")
  * POST {campanha, pdv, sem, ...} -> grava um lançamento
  */
-const VERSAO = 8;
+const VERSAO = 9;
 const ABA = 'Lançamentos';
 const COLS = ['Data/hora', 'Campanha', 'Linha', 'Código SAP', 'Razão social', 'Semana', 'Quantidade', 'Promotor', 'Observação', 'ts', 'Matrícula'];
 const ABA_CAMP = 'Campanhas';
