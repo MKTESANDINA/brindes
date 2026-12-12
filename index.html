@@ -156,7 +156,7 @@ body.locked>header,body.locked>main,body.locked>footer{visibility:hidden}
       <div><label class="t" for="q">Brindes que saíram</label>
        <div class="qty"><button type="button" id="qm" aria-label="Menos">−</button><input id="q" type="number" inputmode="numeric" min="0" value="0"><button type="button" id="qp" aria-label="Mais">+</button></div>
        <div class="hint" id="qh"></div></div>
-      <div><label class="t" for="who">Seu nome (promotor)</label><input id="who" autocomplete="name" placeholder="Nome e sobrenome"></div>
+      <div id="whoW"><label class="t" for="who">Seu nome (promotor)</label><input id="who" autocomplete="name" placeholder="Nome e sobrenome"></div>
      </div>
      <label class="t" for="obs" style="margin-top:14px">Observação (opcional)</label>
      <textarea id="obs" rows="2" placeholder="Ex.: ponto de troca fechou mais cedo"></textarea>
@@ -285,7 +285,7 @@ async function exigeLogin(U){
  let info=null;try{info=await fetch(U+'?acao=info').then(r=>r.json())}catch(e){}
  if(!info||!info.login||!(info.versao>=3)){document.body.classList.remove('locked');return} /* Apps Script antigo: sem login */
  LOGIN=true;const s=sessao();
- const entra=s=>{TOKEN=s.token;$('sesN').textContent='Olá, '+s.nome.split(' ')[0];$('ses').hidden=false;$('who').value=s.nome;$('who').readOnly=true;$('lg').hidden=true;document.body.classList.remove('locked')};
+ const entra=s=>{TOKEN=s.token;$('sesN').textContent='Olá, '+s.nome.split(' ')[0];$('ses').hidden=false;$('who').value=s.nome;$('who').readOnly=true;$('whoW').hidden=true;$('lg').hidden=true;document.body.classList.remove('locked')};
  if(s){entra(s);return}
  $('lg').hidden=false;
  let NOMES=[];const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
