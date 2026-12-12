@@ -27,7 +27,7 @@
  * GET  ?acao=log                 -> histórico de exclusões e restaurações (aba "Log")
  * POST {campanha, pdv, sem, ...} -> grava um lançamento
  */
-const VERSAO = 7;
+const VERSAO = 8;
 const ABA = 'Lançamentos';
 const COLS = ['Data/hora', 'Campanha', 'Linha', 'Código SAP', 'Razão social', 'Semana', 'Quantidade', 'Promotor', 'Observação', 'ts', 'Matrícula'];
 const ABA_CAMP = 'Campanhas';
@@ -123,7 +123,8 @@ const SEM_LOGIN = { ok: false, auth: false, erro: 'Faça login com a sua matríc
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.acao === 'info') return json_({ ok: true, versao: VERSAO, login: true, nomes: false }); // login só com a matrícula
+  if (p.acao === 'info') { const pr = PropertiesService.getScriptProperties();
+    return json_({ ok: true, versao: VERSAO, login: true, nomes: false, github: pr.getProperty('GITHUB_ULTIMA'), githubErro: pr.getProperty('GITHUB_ERRO') }); } // login só com a matrícula
   if (!confere_(p.token)) return json_(SEM_LOGIN);
   if (p.acao === 'campanhas') {
     const todas = campanhas_();
@@ -237,6 +238,66 @@ function doPost(e) {
 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- Atualização automática pelo GitHub ----------
+   O código oficial fica no GitHub (pasta apps-script/ do repositório). A cada 5 minutos o script
+   confere se mudou e, se mudou, troca o próprio código e publica uma nova versão na MESMA
+   implantação (a URL /exec não muda). Para ligar: rode uma vez instalarAtualizacaoAutomatica().
+   Requer a "API Google Apps Script" ativada em https://script.google.com/home/usersettings */
+const GITHUB_BASE = 'https://mktesandina.github.io/brindes/apps-script/';
+const IMPLANTACAO_ID = 'AKfycbxY3Swhiy_8iiQ8QO6oF-MZuYWkIdF7BhOTT6HVjoOWcnjRbZgzZiyWjO7pgzoMYyzc';
+
+function instalarAtualizacaoAutomatica() {
+  abaUsuarios_(); // garante a aba Usuarios antes de trocar o código
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'atualizarDoGitHub')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('atualizarDoGitHub').timeBased().everyMinutes(5).create();
+  const r = atualizarDoGitHub(true);
+  Logger.log('Atualização automática ligada. ' + JSON.stringify(r));
+  return r;
+}
+
+function atualizarDoGitHub(forcar) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return { ok: true, msg: 'Já está atualizando.' };
+  try {
+    const pega = n => {
+      const r = UrlFetchApp.fetch(GITHUB_BASE + n + '?t=' + Date.now(), { muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) throw new Error('GitHub respondeu ' + r.getResponseCode() + ' para ' + n);
+      return r.getContentText('UTF-8');
+    };
+    const codigo = pega('Codigo.js'), manifesto = pega('appsscript.json');
+    JSON.parse(manifesto);
+    if (!/function doGet\(/.test(codigo) || !/function atualizarDoGitHub\(/.test(codigo)) throw new Error('Código do GitHub incompleto; nada foi trocado.');
+    const hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, codigo + manifesto, Utilities.Charset.UTF_8));
+    const pr = PropertiesService.getScriptProperties();
+    if (!forcar && pr.getProperty('GITHUB_HASH') === hash) return { ok: true, msg: 'Sem mudanças.' };
+    const id = ScriptApp.getScriptId(), api = 'https://script.googleapis.com/v1/projects/' + id;
+    const chama = (metodo, url, corpo) => {
+      const r = UrlFetchApp.fetch(url, { method: metodo, contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, payload: corpo ? JSON.stringify(corpo) : undefined });
+      const t = r.getContentText();
+      if (r.getResponseCode() >= 300) throw new Error(metodo + ' ' + url.replace(api, '') + ': ' + r.getResponseCode() + ' ' + t.slice(0, 300));
+      return t ? JSON.parse(t) : {};
+    };
+    chama('put', api + '/content', { files: [
+      { name: 'appsscript', type: 'JSON', source: manifesto },
+      { name: 'Codigo', type: 'SERVER_JS', source: codigo }] });
+    const v = chama('post', api + '/versions', { description: 'GitHub ' + new Date().toISOString() });
+    chama('put', api + '/deployments/' + IMPLANTACAO_ID, { deploymentConfig: {
+      scriptId: id, versionNumber: v.versionNumber, manifestFileName: 'appsscript', description: 'GitHub v' + v.versionNumber } });
+    pr.setProperty('GITHUB_HASH', hash);
+    pr.setProperty('GITHUB_ULTIMA', new Date().toISOString() + ' v' + v.versionNumber);
+    pr.deleteProperty('GITHUB_ERRO');
+    return { ok: true, msg: 'Atualizado para a versão ' + v.versionNumber };
+  } catch (err) {
+    PropertiesService.getScriptProperties().setProperty('GITHUB_ERRO', new Date().toISOString() + ' ' + String(err).slice(0, 400));
+    if (forcar === true) throw err;
+    return { ok: false, erro: String(err) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* Base inicial de acesso. Fica vazia aqui porque este repositório é público:
