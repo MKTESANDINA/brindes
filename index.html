@@ -125,7 +125,9 @@ body.locked>header,body.locked>main,body.locked>footer{visibility:hidden}
 </head>
 <body class="locked">
 <div id="lg" hidden><form id="lgF" autocomplete="off">
- <h2>Entrar</h2><p>Digite a sua matrícula para acessar o sistema de brindes.</p>
+ <h2>Entrar</h2><p id="lgP">Escolha o seu nome e digite a sua matrícula.</p>
+ <div id="lgNw"><label for="lgN" class="t" style="font-weight:600;font-size:14px">Seu nome</label>
+ <input id="lgN" list="lgL" autocomplete="off" placeholder="Comece a digitar o nome…" style="font-size:16px;letter-spacing:0;text-align:start;margin-bottom:12px"><datalist id="lgL"></datalist></div>
  <label for="lgM" class="t" style="font-weight:600;font-size:14px">Matrícula</label>
  <input id="lgM" type="password" inputmode="numeric" autocomplete="current-password" required>
  <button id="lgB">Entrar</button><div id="lgE" role="alert"></div>
@@ -285,10 +287,16 @@ async function exigeLogin(U){
  LOGIN=true;const s=sessao();
  const entra=s=>{TOKEN=s.token;$('sesN').textContent='Olá, '+s.nome.split(' ')[0];$('ses').hidden=false;$('who').value=s.nome;$('who').readOnly=true;$('lg').hidden=true;document.body.classList.remove('locked')};
  if(s){entra(s);return}
- $('lg').hidden=false;const m=sessionStorage.getItem('lgMsg');if(m){$('lgE').textContent=m;sessionStorage.removeItem('lgMsg')}$('lgM').focus();
+ $('lg').hidden=false;
+ let NOMES=[];const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+ if(info.nomes){$('lgN').required=true;$('lgN').placeholder='Carregando nomes…';
+  fetch(U+'?acao=nomes').then(r=>r.json()).then(j=>{NOMES=j.nomes||[];$('lgL').innerHTML=NOMES.map(n=>'<option value="'+esc(n)+'">').join('');$('lgN').placeholder=NOMES.length?'Comece a digitar o nome…':'Nenhum usuário cadastrado ainda'}).catch(()=>{$('lgN').placeholder='Sem conexão. Recarregue a página.'})}
+ else{$('lgNw').hidden=true;$('lgP').textContent='Digite a sua matrícula para acessar o sistema de brindes.'}
+ const m=sessionStorage.getItem('lgMsg');if(m){$('lgE').textContent=m;sessionStorage.removeItem('lgMsg')}(info.nomes?$('lgN'):$('lgM')).focus();
  await new Promise(ok=>{$('lgF').onsubmit=async e=>{e.preventDefault();const mat=$('lgM').value.trim();if(!mat)return;
+  let nome;if(info.nomes){nome=NOMES.find(n=>nrm(n)==nrm($('lgN').value));if(!nome){$('lgE').textContent='Escolha o seu nome na lista.';$('lgN').focus();return}$('lgN').value=nome}
   $('lgB').disabled=true;$('lgB').textContent='Entrando…';$('lgE').textContent='';
-  try{const j=await fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'login',matricula:mat})}).then(r=>r.json());
+  try{const j=await fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'login',nome,matricula:mat})}).then(r=>r.json());
    if(!j.ok)throw new Error(j.erro||'Matrícula não aceita.');
    const s={token:j.token,nome:j.nome,mat:j.matricula,exp:j.exp};try{localStorage.setItem('sessao',JSON.stringify(s))}catch(e){}
    entra(s);ok()}
