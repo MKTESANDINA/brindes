@@ -276,7 +276,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 const PLANILHA_URL='https://script.google.com/macros/s/AKfycbxY3Swhiy_8iiQ8QO6oF-MZuYWkIdF7BhOTT6HVjoOWcnjRbZgzZiyWjO7pgzoMYyzc/exec';
 let API=false;
 /* ---------- Login (Apps Script versão 3 ou mais nova) ---------- */
-let TOKEN='',LOGIN=false;
+let TOKEN='',LOGIN=false,PROMO=false;
 const tok=u=>TOKEN?u+(u.includes('?')?'&':'?')+'token='+encodeURIComponent(TOKEN):u;
 function sessao(){try{const s=JSON.parse(localStorage.getItem('sessao')||'null');return s&&s.exp>Date.now()+60000?s:null}catch(e){return null}}
 function sair(msg){try{localStorage.removeItem('sessao')}catch(e){}TOKEN='';sessionStorage.setItem('lgMsg',msg||'');location.reload()}
@@ -285,7 +285,7 @@ async function exigeLogin(U){
  let info=null;try{info=await fetch(U+'?acao=info').then(r=>r.json())}catch(e){}
  if(!info||!info.login||!(info.versao>=3)){document.body.classList.remove('locked');return} /* Apps Script antigo: sem login */
  LOGIN=true;const s=sessao();
- const entra=s=>{TOKEN=s.token;$('sesN').textContent='Olá, '+s.nome.split(' ')[0];$('ses').hidden=false;$('who').value=s.nome;$('who').readOnly=true;$('whoW').hidden=true;$('lg').hidden=true;document.body.classList.remove('locked')};
+ const entra=s=>{TOKEN=s.token;$('sesN').textContent='Olá, '+s.nome.split(' ')[0];$('ses').hidden=false;$('who').value=s.nome;$('who').readOnly=true;$('whoW').hidden=true;PROMO=s.perfil==='PROMOTOR';if(PROMO){$('upBtn').hidden=true;$('tabP').hidden=true;$('tabD').hidden=true;$('tabF').hidden=true;document.querySelector('header nav').hidden=true;route()}$('lg').hidden=true;document.body.classList.remove('locked')};
  if(s){entra(s);return}
  $('lg').hidden=false;
  let NOMES=[];const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
@@ -298,7 +298,7 @@ async function exigeLogin(U){
   $('lgB').disabled=true;$('lgB').textContent='Entrando…';$('lgE').textContent='';
   try{const j=await fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'login',nome,matricula:mat})}).then(r=>r.json());
    if(!j.ok)throw new Error(j.erro||'Matrícula não aceita.');
-   const s={token:j.token,nome:j.nome,mat:j.matricula,exp:j.exp};try{localStorage.setItem('sessao',JSON.stringify(s))}catch(e){}
+   const s={token:j.token,nome:j.nome,mat:j.matricula,perfil:j.perfil||'ADMIN',exp:j.exp};try{localStorage.setItem('sessao',JSON.stringify(s))}catch(e){}
    entra(s);ok()}
   catch(err){$('lgE').textContent=err.message||'Sem conexão. Tente de novo.';$('lgM').select()}
   finally{$('lgB').disabled=false;$('lgB').textContent='Entrar'}}});
@@ -445,7 +445,7 @@ $('csv').onclick=async()=>{
 const VIEWS={formulario:['vF','tabF','Quantos brindes saíram esta semana?','Escolha a região, o setor, o cliente e a semana. Leva menos de um minuto.'],
  painel:['vP','tabP','Acompanhamento das saídas','Números da planilha de controle, atualizados a cada lançamento do formulário.'],
  dashboard:['vD','tabD','Dashboard de preenchimento','Quem ainda não preencheu as semanas que já fecharam.']};
-function route(){const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'formulario';
+function route(){const v=!PROMO&&VIEWS[location.hash.slice(1)]?location.hash.slice(1):'formulario';
  for(const k in VIEWS){$(VIEWS[k][0]).hidden=k!=v;$(VIEWS[k][1]).classList.toggle('on',k==v)}
  $('hT').textContent=VIEWS[v][2];$('hP').textContent=VIEWS[v][3];
  if(v=='painel')renderPanel();if(v=='dashboard')renderDash()}
