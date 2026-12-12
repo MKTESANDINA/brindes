@@ -1,0 +1,40 @@
+# Publica o Apps Script da planilha sempre que a pasta apps-script/ muda na main.
+# Atualiza a MESMA implantação (DEPLOYMENT_ID), então a URL /exec não muda.
+# Segredos do repositório: CLASPRC_JSON, SCRIPT_ID, DEPLOYMENT_ID.
+name: Publicar Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**', '.github/workflows/apps-script.yml']
+  workflow_dispatch:
+
+concurrency: apps-script
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar clasp
+        run: npm install -g @google/clasp@2.4.2
+      - name: Conferir segredos
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          for v in CLASPRC_JSON SCRIPT_ID DEPLOYMENT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Falta o segredo $v (Settings > Secrets and variables > Actions)"; exit 1; fi
+          done
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+      - name: Enviar código
+        run: clasp push --force
+      - name: Publicar nova versão na mesma implantação
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
