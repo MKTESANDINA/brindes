@@ -116,6 +116,9 @@ footer b{color:var(--ink)}
 #lg input:focus{outline:none;border-color:var(--deep)}
 #lg button{width:100%;margin-top:14px;min-height:50px;border:0;border-radius:999px;background:var(--deep);color:#fff;font:700 17px Outfit,sans-serif;cursor:pointer}
 #lg button:disabled{opacity:.6;cursor:wait}
+#lg .pw{position:relative}#lg .pw input{padding-inline:52px}
+#lg .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;min-height:0;margin:0;border-radius:12px;background:transparent;color:var(--mut);display:grid;place-items:center}
+#lg .pw button:hover{background:var(--soft);color:var(--deep)}#lg .pw button[aria-pressed=false] .sl{display:none}
 #lgE{color:var(--bad);font-size:14px;min-height:1.4em;margin-top:10px;text-align:center}
 #lg .cr{margin-top:16px;font-size:12px;color:var(--mut);text-align:center}
 body.locked>header,body.locked>main,body.locked>footer{visibility:hidden}
@@ -129,7 +132,7 @@ body.locked>header,body.locked>main,body.locked>footer{visibility:hidden}
  <div id="lgNw"><label for="lgN" class="t" style="font-weight:600;font-size:14px">Seu nome</label>
  <input id="lgN" list="lgL" autocomplete="off" placeholder="Comece a digitar o nome…" style="font-size:16px;letter-spacing:0;text-align:start;margin-bottom:12px"><datalist id="lgL"></datalist></div>
  <label for="lgM" class="t" style="font-weight:600;font-size:14px">Matrícula</label>
- <input id="lgM" type="password" inputmode="numeric" autocomplete="current-password" required>
+ <div class="pw"><input id="lgM" type="password" inputmode="numeric" autocomplete="current-password" required><button type="button" id="lgV" aria-label="Mostrar matrícula" aria-pressed="false" title="Mostrar matrícula"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M3 3l18 18"/></svg></button></div>
  <button id="lgB">Entrar</button><div id="lgE" role="alert"></div>
  <div class="cr">Feito por <b>Diego Bracin</b> · Promo Shopper</div>
 </form></div>
@@ -310,6 +313,7 @@ const P=[];
 let W=[];
 const $=id=>document.getElementById(id);
 $('sair').onclick=()=>sair('');
+$('lgV').onclick=()=>{const i=$('lgM'),v=i.type=='password';i.type=v?'text':'password';const b=$('lgV');b.setAttribute('aria-pressed',v);b.title=b.ariaLabel=v?'Ocultar matrícula':'Mostrar matrícula';i.focus()};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('pt-BR');
 let L={}; // lançamentos por "id_sem"
